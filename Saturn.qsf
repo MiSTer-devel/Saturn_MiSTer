@@ -56,6 +56,7 @@ set_global_assignment -name SEED 1
 
 set_global_assignment -name VERILOG_MACRO "MISTER_DISABLE_ALSA=1"
 set_global_assignment -name VERILOG_MACRO "MISTER_DISABLE_ADAPTIVE=1"
+set_global_assignment -name VERILOG_MACRO "MISTER_USER_OUT_BOOST=1"
 set_global_assignment -name VERILOG_MACRO "LIGHT_SATURN=1"
 
 source sys/sys.tcl

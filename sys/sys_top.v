@@ -1667,13 +1667,47 @@ audio_out audio_out
 
 ////////////////  User I/O (USB 3.0 connector) /////////////////////////
 
-assign USER_IO[0] =                       !user_out[0]  ? 1'b0 : 1'bZ;
-assign USER_IO[1] =                       !user_out[1]  ? 1'b0 : 1'bZ;
-assign USER_IO[2] = !(SW[1] ? HDMI_I2S   : user_out[2]) ? 1'b0 : 1'bZ;
-assign USER_IO[3] =                       !user_out[3]  ? 1'b0 : 1'bZ;
-assign USER_IO[4] = !(SW[1] ? HDMI_SCLK  : user_out[4]) ? 1'b0 : 1'bZ;
-assign USER_IO[5] = !(SW[1] ? HDMI_LRCLK : user_out[5]) ? 1'b0 : 1'bZ;
-assign USER_IO[6] =                       !user_out[6]  ? 1'b0 : 1'bZ;
+wire [6:0] user_out_push;
+
+`ifdef MISTER_USER_OUT_BOOST
+// user_out_boost selects which pins to boost. When a selected pin has to go to 1, USER_IO is
+// driven high for ~230 ns, then released to the pull-ups.
+// Pins 2, 4 and 5 carry I2S audio when SW[1] is on: never boost them then.
+wire [6:0] user_out_boost_allowed = SW[1] ? 7'b1001011 : 7'b1111111;
+wire [6:0] user_out_boost_granted = user_out & user_out_boost & user_out_boost_allowed;
+reg  [6:0] user_out_boost_done;
+
+always @(posedge FPGA_CLK2_50) begin
+	reg  [6:0] s1, s2;
+	reg  [3:0] cnt[0:6];
+	integer    i;
+
+	s1 <= user_out_boost_granted;
+	s2 <= s1;
+	for(i = 0; i < 7; i = i + 1) begin
+		if(~s2[i]) begin
+			cnt[i] <= 0;
+			user_out_boost_done[i] <= 0;
+		end
+		else if(~user_out_boost_done[i]) begin
+			cnt[i] <= cnt[i] + 1'd1;
+			user_out_boost_done[i] <= (cnt[i] == 4'd9); // 2 resync + 10 count edges at 50 MHz: 220-240 ns
+		end
+	end
+end
+
+assign user_out_push = user_out_boost_granted & ~user_out_boost_done;
+`else
+assign user_out_push = 7'd0;
+`endif
+
+assign USER_IO[0] =                       !user_out[0]  ? 1'b0 : user_out_push[0] ? 1'b1 : 1'bZ;
+assign USER_IO[1] =                       !user_out[1]  ? 1'b0 : user_out_push[1] ? 1'b1 : 1'bZ;
+assign USER_IO[2] = !(SW[1] ? HDMI_I2S   : user_out[2]) ? 1'b0 : user_out_push[2] ? 1'b1 : 1'bZ;
+assign USER_IO[3] =                       !user_out[3]  ? 1'b0 : user_out_push[3] ? 1'b1 : 1'bZ;
+assign USER_IO[4] = !(SW[1] ? HDMI_SCLK  : user_out[4]) ? 1'b0 : user_out_push[4] ? 1'b1 : 1'bZ;
+assign USER_IO[5] = !(SW[1] ? HDMI_LRCLK : user_out[5]) ? 1'b0 : user_out_push[5] ? 1'b1 : 1'bZ;
+assign USER_IO[6] =                       !user_out[6]  ? 1'b0 : user_out_push[6] ? 1'b1 : 1'bZ;
 
 assign user_in[0] =         USER_IO[0];
 assign user_in[1] =         USER_IO[1];
@@ -1717,6 +1751,9 @@ sync_fix sync_v(clk_vid, vs_emu, vs_fix);
 sync_fix sync_h(clk_vid, hs_emu, hs_fix);
 
 wire  [6:0] user_out, user_in;
+`ifdef MISTER_USER_OUT_BOOST
+wire  [6:0] user_out_boost;
+`endif
 
 assign clk_ihdmi= clk_vid;
 assign ce_hpix  = vga_ce_sl;
@@ -1886,6 +1923,9 @@ emu emu
 	.UART_DTR(uart_dsr),
 	.UART_DSR(uart_dtr),
 
+`ifdef MISTER_USER_OUT_BOOST
+	.USER_OUT_BOOST(user_out_boost),
+`endif
 	.USER_OUT(user_out),
 	.USER_IN(user_in)
 );

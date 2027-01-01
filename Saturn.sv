@@ -1035,6 +1035,13 @@ module emu
 	
 	assign USERJOYSTICKOUT = SMPC_PDR1O | ~SMPC_DDR1;	
 	
+`ifdef MISTER_USER_OUT_BOOST
+	//The SMPC reads the pad 2 µs after changing TH, open-drain is too slow for that at least through level shifters.
+	always @(posedge clk_sys) begin
+		USER_OUT_BOOST <= snac ? {SMPC_DDR1[5], SMPC_DDR1[2], SMPC_DDR1[6], SMPC_DDR1[3], SMPC_DDR1[4], SMPC_DDR1[0], SMPC_DDR1[1]} : '0;//C(TR), L, TH, R, B(TL), U, D
+	end
+`endif
+	
 `ifndef STV_BUILD
 	HPS2PAD PAD
 	(

@@ -156,4 +156,12 @@ input         UART_DSR,
 input   [6:0] USER_IN,
 output  [6:0] USER_OUT,
 
+`ifdef MISTER_USER_OUT_BOOST
+// User port drive mode, per pin.
+// 0 - open-drain.
+// 1 - open-drain with boost: actively driven high for ~230 ns once both USER_OUT and USER_OUT_BOOST are 1, then released.
+// Set USER_OUT_BOOST to 0 to read from USER_IN.
+output  [6:0] USER_OUT_BOOST,
+`endif
+
 input         OSD_STATUS
